@@ -165,6 +165,8 @@ Playback availability depends on the music service, account entitlements, region
 
 This project is distributed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [official license text](https://www.gnu.org/licenses/gpl-3.0.html). The CEF distribution, FBW SimBridge, music API, MSFS, and EFB components are separate works and may have their own licenses and terms.
 
+**Team or vendor use:** Please contact us in advance via [the contact form](https://astoffical.pages.dev/Base/Contact%20Form/index-en).
+
 #### AI use and training notice
 
 The author does not authorize commercial AI vendors or their contractors to use this repository's content to train, fine-tune, or improve AI models without prior written permission, to the extent permitted by applicable law. Individuals may use AI tools for personal coding assistance (“vibe coding”) provided they comply with GPL-3.0 and preserve applicable copyright and license notices. When reusing this project's material, include `Copyrights (c) ASTSIM` in an appropriate attribution notice.
@@ -330,6 +332,8 @@ CEF WebSocket 桥接默认配置：`CEF_DEBUG_PORT=9222`（CDP 端口）、`EFB_
 
 本项目依据 **GNU General Public License 第 3 版（GPL-3.0）**发布，参见[官方许可证全文](https://www.gnu.org/licenses/gpl-3.0.html)。CEF 发行包、FBW SimBridge、音乐 API、MSFS 和 EFB 组件均为独立作品，可能分别适用其他许可证和条款。
 
+**团队/厂商使用：**请提前通过[联系表单](https://astoffical.pages.dev/Base/Contact%20Form/index-en)联系我们。
+
 #### AI 使用与训练声明
 
 在适用法律允许的范围内，作者不授权商业 AI 厂商及其承包方未经事先书面许可，使用本仓库内容训练、微调或改进 AI 模型。个人可以使用 AI 工具辅助个人编程（“Vibe Coding”），但须遵守 GPL-3.0 并保留适用的版权与许可证声明。复用本项目内容时，请在适当的署名/版权声明中注明 `Copyrights (c) ASTSIM`。
@@ -492,6 +496,8 @@ CEF WebSocket ブリッジの既定値：`CEF_DEBUG_PORT=9222`（CDP ポート�
 ### ライセンス、EULA、および免責事項
 
 本プロジェクトは **GNU General Public License version 3.0（GPL-3.0）** のもとで公開されています。[公式ライセンステキスト](https://www.gnu.org/licenses/gpl-3.0.html)を参照してください。CEF 配布物、FBW SimBridge、音楽 API、MSFS、EFB コンポーネントはそれぞれ独立した著作物であり、個別のライセンスや利用規約が適用される場合があります。
+
+**チーム／ベンダーによる利用：**事前に[お問い合わせフォーム](https://astoffical.pages.dev/Base/Contact%20Form/index-en)からご連絡ください。
 
 #### AI の利用と学習に関する声明
 
