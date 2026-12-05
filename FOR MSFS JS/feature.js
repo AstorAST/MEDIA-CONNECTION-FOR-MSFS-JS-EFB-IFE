@@ -1,16 +1,21 @@
 // Add page CSS through the reserved EFB style integration point.
 // Add this module to the target EFB source path.
 /* NETEASE MUSIC MODULE: self-contained Liquid Glass player. */
+// Base URL for Cloud Music API requests and the local playback bridge.
 var NM_API = "http://localhost:3001/netease";
 var NM_BRIDGE = "http://localhost:3001";
+// Formats a duration in seconds as a compact MM:SS player label.
 var nmTime = function(v){ if(!isFinite(v)||v<0)return"0:00"; var m=Math.floor(v/60),s=Math.floor(v%60);return m+":"+(s<10?"0":"")+s; };
+// Keeps the imported MUSIC_U cookie only within this EFB browser session.
 var nmCookie = function(){try{return sessionStorage.getItem("netease_cookie")||"";}catch(e){return"";}};
 var nmSetCookie = function(v){try{if(v)sessionStorage.setItem("netease_cookie",v);}catch(e){}};
+// Builds a query-string URL for the Cloud Music API and normalizes network failures.
 var nmGet = function(path, params){
   params=params||{}; var q=[];
   Object.keys(params).forEach(function(k){if(params[k]!==undefined&&params[k]!==null&&params[k]!=="")q.push(encodeURIComponent(k)+"="+encodeURIComponent(params[k]));});
   return fetch(NM_API+path+(q.length?"?"+q.join("&"):"")).then(function(r){return r.json();}).catch(function(e){throw new Error("Bridge request failed: "+(e&&e.message||e));});
 };
+// Normalizes songs returned by different Netease endpoints into one shared shape.
 var nmSong = function(s){
   if(!s)return null;
   var ar=s.ar||s.artists||[], al=s.al||s.album||{};
@@ -29,7 +34,6 @@ function withTimeout(p, ms){
   });
 }
 // Parse time-synchronized lyrics into sorted timestamp and text pairs.
-// Parse time-synchronized lyrics into sorted timestamp and text pairs.
 var nmLrc = function(text){
   var out=[]; String(text||"").split(/\r?\n/).forEach(function(line){
     var re=/\[(\d+):(\d+(?:\.\d+)?)\]/g,m,txt=line.replace(/\[[^\]]+\]/g,"").trim();
@@ -43,36 +47,51 @@ var _slicedToArray = function(array, count) {
   if (Array.isArray(array)) return array.length >= count ? array.slice(0, count) : array;
   return [array, null];
 };
-// Supply the state tuple helper expected by generated React component code.
 var _slicedToArray = function(array, count) {
   if (Array.isArray(array)) return array.length >= count ? array.slice(0, count) : array;
   return [array, null];
 };
 // Netease Music player component.
-// Netease Music player component.
 var NeteaseMusic = function NeteaseMusic2(){
+  // Short aliases make the generated React-style code easier to read.
   var st=function(v,d){return(0,externalReact.useState)(v)}, cb=externalReact.useCallback, ef=externalReact.useEffect, rf=externalReact.useRef;
+  // Controls the active page/sidebar view.
   var _page=st("discover"),page=_page[0],setPage=_page[1];
+  // Holds search input and search-result category selection.
   var _q=st(""),keyword=_q[0],setKeyword=_q[1], _type=st("song"),searchType=_type[0],setSearchType=_type[1];
+  // Stores list-page data and whether a network operation is in progress.
   var _rows=st([]),rows=_rows[0],setRows=_rows[1], _loading=st(false),loading=_loading[0],setLoading=_loading[1];
+  // Tracks the selected track, queue, queue index, and local play state.
   var _song=st(null),song=_song[0],setSong=_song[1], _queue=st([]),queue=_queue[0],setQueue=_queue[1];
   var _idx=st(-1),idx=_idx[0],setIdx=_idx[1], _playing=st(false),playing=_playing[0],setPlaying=_playing[1];
+  // Tracks elapsed/duration/volume values for the player controls.
   var _time=st(0),time=_time[0],setTime=_time[1], _dur=st(0),dur=_dur[0],setDur=_dur[1], _vol=st(.8),vol=_vol[0],setVol=_vol[1];
+  // Stores synchronized lyrics and the currently highlighted lyric line.
   var _lyrics=st([]),lyrics=_lyrics[0],setLyrics=_lyrics[1], _li=st(-1),li=_li[0],setLi=_li[1];
+  // Stores comments and the signed-in Cloud Music profile.
   var _comments=st([]),comments=_comments[0],setComments=_comments[1], _user=st(null),user=_user[0],setUser=_user[1];
+  // Stores playlist/artist/album detail data and favorite state.
   var _pls=st([]),pls=_pls[0],setPls=_pls[1], _detail=st(null),detail=_detail[0],setDetail=_detail[1];
   var _liked=st(false),liked=_liked[0],setLiked=_liked[1], _login=st(false),login=_login[0],setLogin=_login[1];
+  // Stores sign-in form values and the temporary toast message.
   var _phone=st(""),phone=_phone[0],setPhone=_phone[1], _country=st(""),country=_country[0],setCountry=_country[1], _captcha=st(""),captcha=_captcha[0],setCaptcha=_captcha[1], _toast=st(""),toast=_toast[0],setToast=_toast[1];
+  // Controls verification-code countdown and sending/loading states.
   var _cd=st(0),cd=_cd[0],setCd=_cd[1], _sendingCode=st(false),sendingCode=_sendingCode[0],setSendingCode=_sendingCode[1];
+  // Controls whether login uses SMS or a pasted cookie.
   var _loginMode=st("phone"),loginMode=_loginMode[0],setLoginMode=_loginMode[1], _importCookie=st(""),importCookie=_importCookie[0],setImportCookie=_importCookie[1];
+  // DOM references are used for the lyrics scroller and optional native audio integration.
   var audio=rf(null), lyricBox=rf(null);
 
+  // Shows a short-lived status message without blocking player interaction.
   var tip=cb(function(t){setToast(t);setTimeout(function(){setToast("");},2200);},[]);
+  // Refreshes login status and clears stale profile data on a failed check.
   var refresh=cb(function(){
     return nmGet("/login/status").then(function(d){var p=d&&d.data&&d.data.profile;if(p){setUser(p);return p;}setUser(null);return null;}).catch(function(){setUser(null);return null;});
   },[]);
+  // On mount, refresh the profile and load the user's first 100 playlists.
   ef(function(){refresh().then(function(p){if(p)nmGet("/user/playlist",{uid:p.userId,limit:100}).then(function(d){setPls(d.playlist||[]);});});},[refresh]);
 
+  // Searches the selected Cloud Music category and maps results to shared row shapes.
   var search=cb(function(t){
     var q=keyword.trim(); if(!q)return; t=t||searchType; setSearchType(t);setLoading(true);setPage("search");
     var type=t==="artist"?100:t==="album"?10:t==="playlist"?1000:1;
@@ -86,17 +105,22 @@ var NeteaseMusic = function NeteaseMusic2(){
     }).catch(function(){setLoading(false);tip("Search failed. Make sure the Cloud Music API service is running.");});
   },[keyword,searchType,tip]);
 
+  // Fetches one song's full metadata for detail/cover/artist/album enrichment.
   var detailSong=cb(function(id){return nmGet("/song/detail",{ids:id}).then(function(d){return nmSong(d&&d.songs&&d.songs[0]);});},[]);
+  // Sends GET requests to the local bridge and optionally adds URL parameters.
   var bridgeGet=function(path,params){
     params=params||{};var q=[];Object.keys(params).forEach(function(k){if(params[k]!==undefined&&params[k]!==null&&params[k]!=="")q.push(encodeURIComponent(k)+"="+encodeURIComponent(params[k]));});
     return fetch(NM_BRIDGE+path+(q.length?"?"+q.join("&"):"")).then(function(r){return r.json();});
   };
+  // Sends JSON POST requests to the local bridge.
   var bridgePost=function(path,body){
     return fetch(NM_BRIDGE+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})}).then(function(r){return r.json();});
   };
+  // Keeps the local bridge queue in sync with the React queue and active index.
   var syncQueueToBridge=function(list,n){
     bridgePost("/queue",{playlist:list.map(function(x){return{id:x.id,name:x.name,dt:x.dt};}),currentIndex:n}).catch(function(){});
   };
+  // Loads metadata, lyrics, comments, and starts bridge playback for a track.
   var loadSongData=cb(function(s,list,n){
     if(!s||!s.id)return;
     if(list){var q=(list||[]).map(nmSong).filter(Boolean);setQueue(q);setIdx(typeof n==="number"?n:-1);syncQueueToBridge(q,typeof n==="number"?n:-1);}
@@ -111,44 +135,55 @@ var NeteaseMusic = function NeteaseMusic2(){
     });
   },[detailSong,tip]);
 
+  // Sets the queue/index and starts the requested track if the list is valid.
   var playAt=cb(function(list,n){list=(list||[]).map(nmSong).filter(Boolean);if(!list.length)return;n=Math.max(0,Math.min(n,list.length-1));setQueue(list);setIdx(n);syncQueueToBridge(list,n);loadSongData(list[n]);},[loadSongData]);
+  // Advances or reverses by one track, wrapping around the queue boundaries.
   var next=function(step){if(!queue.length)return;var n=idx+(step||1);if(n>=queue.length)n=0;if(n<0)n=queue.length-1;playAt(queue,n);};
+  // Toggles bridge playback and mirrors success into the UI state.
   var toggle=function(){
     if(!song)return;
     bridgeGet(playing?"/pause":"/resume",{id:song.id}).then(function(d){if(d&&d.success)setPlaying(!playing);else tip((d&&d.message)||"Player action failed");}).catch(function(){tip("Player connection failed");});
   };
+  // Converts a progress-bar click coordinate into playback position and seeks.
   var seek=function(e){
     if(!song||!dur)return;var r=e.currentTarget.getBoundingClientRect();var pos=Math.max(0,Math.min(dur,(e.clientX-r.left)/r.width*dur));
     bridgeGet("/seek",{position:pos}).then(function(d){if(d&&d.success){setTime(pos);setPlaying(true);}else tip("Could not seek playback");}).catch(function(){tip("Player connection failed");});
   };
+  // Adds/removes the current song from favorites after verifying login.
   var like=function(){
     if(!song)return;if(!user){setLogin(true);return;}
     nmGet("/like",{id:song.id,like:!liked}).then(function(d){if(d&&d.code===200){setLiked(!liked);tip(!liked?"Added to favorites":"Removed from favorites");}});
   };
+  // Loads a playlist and its track list.
   var openPlaylist=function(id){
     setSearchType("song");setPage("playlist");setLoading(true);
     nmGet("/playlist/detail",{id:id}).then(function(d){setDetail(d.playlist||{});return nmGet("/playlist/track/all",{id:id,limit:200,offset:0});})
       .then(function(d){setRows((d&&d.songs||[]).map(nmSong).filter(Boolean));setLoading(false);})
       .catch(function(){setLoading(false);tip("PlaylistLoad failed");});
   };
+  // Loads artist metadata and the artist's top songs.
   var openArtist=function(id){
     setSearchType("song");setPage("artist");setLoading(true);
     Promise.all([nmGet("/artist/detail",{id:id}),nmGet("/artist/top/song",{id:id})]).then(function(a){
       setDetail(a[0]&&a[0].data||{});setRows((a[1]&&a[1].songs||[]).map(nmSong).filter(Boolean));setLoading(false);
     }).catch(function(){setLoading(false);tip("ArtistLoad failed");});
   };
+  // Loads album metadata and track list.
   var openAlbum=function(id){
     setSearchType("song");setPage("album");setLoading(true);nmGet("/album",{id:id}).then(function(d){setDetail(d&&d.album||{});setRows((d&&d.songs||[]).map(nmSong).filter(Boolean));setLoading(false);}).catch(function(){setLoading(false);tip("AlbumLoad failed");});
   };
+  // Loads the user's liked-song IDs and resolves them into full song rows.
   var likedList=function(){
     setSearchType("song");if(!user){setLogin(true);return;}setPage("liked");setLoading(true);
     nmGet("/likelist",{uid:user.userId}).then(function(d){var ids=(d&&d.ids||[]).slice(0,100);return ids.length?nmGet("/song/detail",{ids:ids.join(",")}):{songs:[]};})
       .then(function(d){setRows((d.songs||[]).map(nmSong).filter(Boolean));setLoading(false);});
   };
+  // Loads recent play history for the signed-in user.
   var history=function(){
     setSearchType("song");if(!user){setLogin(true);return;}setPage("history");setLoading(true);
     nmGet("/user/record",{uid:user.userId,type:0}).then(function(d){setRows((d.allData||[]).map(function(x){return nmSong(x.song||x.data||x);}).filter(Boolean));setLoading(false);});
   };
+  // Sends an SMS verification code while preventing duplicate sends/countdown resets.
   var sendCaptcha=function(){
     if(!phone){tip("Enter a phone number");return;}
     if(cd>0||sendingCode)return;
@@ -159,11 +194,13 @@ var NeteaseMusic = function NeteaseMusic2(){
       else tip((d&&d.message)||"Failed to send verification code");
     }).catch(function(){tip("Failed to send verification code. Check the network.");}).finally(function(){setSendingCode(false);});
   };
+  // Decrements the verification-code resend countdown once per second.
   ef(function(){
     if(cd<=0)return;
     var timer=setInterval(function(){setCd(function(c){return c>1?c-1:0;});},1000);
     return function(){clearInterval(timer);};
   },[cd>0]);
+  // Signs in with the entered phone/country code and verification code.
   var doLogin=function(){
     if(!phone){tip("Enter a phone number");return;}
     if(!captcha){tip("Enter the verification code or send one first");return;}
@@ -177,6 +214,7 @@ var NeteaseMusic = function NeteaseMusic2(){
       return nmGet("/user/playlist",{uid:p.userId,limit:100}).then(function(x){setPls(x.playlist||[]);});
     }).then(function(){tip("Sign-in successful");}).catch(function(e){tip(e.message||"Sign-in failed");}).finally(function(){setLoading(false);});
   };
+  // Signs out both the Cloud Music API session and local bridge cookie state.
   var logout=function(){
     nmGet("/logout").finally(function(){
       bridgeGet("/netease-cookie/clear").catch(function(){});
@@ -184,6 +222,7 @@ var NeteaseMusic = function NeteaseMusic2(){
       setUser(null);setPls([]);tip("Signed out");
     });
   };
+  // Validates and imports a full browser cookie instead of SMS login.
   var doImportCookie=function(){
     var c=importCookie.trim();
     if(!c){tip("Paste a Cookie that includes MUSIC_U");return;}
@@ -200,6 +239,7 @@ var NeteaseMusic = function NeteaseMusic2(){
   };
 
   ef(function(){
+    // Debounce volume updates so rapid slider input does not flood the bridge.
     var t=setTimeout(function(){bridgeGet("/volume",{value:vol}).catch(function(){});},250);
     return function(){clearTimeout(t);};
   },[vol]);
@@ -213,6 +253,7 @@ var NeteaseMusic = function NeteaseMusic2(){
   // overwriting the page after a NEWER auto-advance has already been applied.
   var enrichTokenRef=rf(0);
   ef(function(){ lastAutoSongIdRef.current = song ? String(song.id) : null; },[song]);
+  // Poll bridge status to mirror playback state and detect automatic queue advances.
   ef(function(){
     var timer=setInterval(function(){bridgeGet("/status").then(function(d){
       if(!d||!d.success)return;
@@ -260,8 +301,10 @@ var NeteaseMusic = function NeteaseMusic2(){
     }).catch(function(e){console.error("[Cloud Music] Status polling failed at /status:",e&&e.message||e);});},500);
     return function(){clearInterval(timer);};
   },[lyrics,song]);
+  // These refs preserve manual lyric-scroll intent across React effect rerenders.
   var lastUserScroll=rf(0), programmaticScroll=rf(false);
   ef(function(){
+    // A user scroll marks the timestamp and prevents lyric snapping for a grace period.
     if(page!=="song")return;
     var box=lyricBox.current;
     if(!box)return;
@@ -280,6 +323,7 @@ var NeteaseMusic = function NeteaseMusic2(){
     return function(){box.removeEventListener("scroll",onScroll,false);};
   },[page,song&&song.id]);
   ef(function(){
+    // Re-center only the active lyric line, and only when the user is not reading manually.
     if(!lyricBox.current||li<0)return;
     // Bug fix: previously this re-centered the active lyric line on every tick with no
     // regard for the user having just grabbed the scrollbar to read ahead/back (e.g. drag
@@ -297,6 +341,7 @@ var NeteaseMusic = function NeteaseMusic2(){
     setTimeout(function(){programmaticScroll.current=false;},600);
   },[li]);
 
+  // Render a loading/empty state or a category-specific result table.
   var rowView=function(){
     if(loading)return(0,import_jsx_runtime50.jsx)("div",{className:"nm-empty",children:"Loading..."});
     if(!rows.length)return(0,import_jsx_runtime50.jsx)("div",{className:"nm-empty",children:"No content available"});
@@ -312,7 +357,9 @@ var NeteaseMusic = function NeteaseMusic2(){
     ]},x.id+"-"+i);})});
   };
 
+  // Select the main content subtree according to the active page.
   var content;
+  // Song page: cover/playback, metadata, lyric scroller, and comments.
   if(page==="song"&&song)content=(0,import_jsx_runtime50.jsxs)("div",{className:"nm-song-page",children:[
     (0,import_jsx_runtime50.jsxs)("div",{className:"nm-song-hero",children:[
       (0,import_jsx_runtime50.jsxs)("div",{className:"nm-cover-column",children:[(0,import_jsx_runtime50.jsx)("div",{className:"nm-vinyl",children:(0,import_jsx_runtime50.jsx)("img",{src:song.picUrl||""})}),(0,import_jsx_runtime50.jsx)("button",{className:"nm-primary-btn",onClick:toggle,children:playing?"Pause":"Play now"})]}),
@@ -324,17 +371,21 @@ var NeteaseMusic = function NeteaseMusic2(){
     ]}),
     (0,import_jsx_runtime50.jsxs)("div",{className:"nm-comments-section",children:[(0,import_jsx_runtime50.jsxs)("div",{className:"nm-section-head",children:[(0,import_jsx_runtime50.jsx)("h2",{children:"Comments"}),(0,import_jsx_runtime50.jsx)("span",{children:comments.length+" items"})]}),comments.map(function(c){return(0,import_jsx_runtime50.jsxs)("div",{className:"nm-comment",children:[(0,import_jsx_runtime50.jsxs)("div",{children:[(0,import_jsx_runtime50.jsx)("b",{className:"nm-comment-user",children:c.user&&c.user.nickname||"Cloud Music user"}),(0,import_jsx_runtime50.jsx)("div",{className:"nm-comment-text",children:c.content}),(0,import_jsx_runtime50.jsx)("div",{className:"nm-comment-time",children:c.time?new Date(c.time).toLocaleString():""})]})]},c.commentId);})]})
   ]});
+  // Discover page: welcome panel and the user's visible playlists.
   else if(page==="discover")content=(0,import_jsx_runtime50.jsxs)("div",{children:[
     (0,import_jsx_runtime50.jsxs)("div",{className:"nm-discover-hero",children:[(0,import_jsx_runtime50.jsx)("div",{className:"nm-eyebrow",children:"NETEASE CLOUD MUSIC"}),(0,import_jsx_runtime50.jsx)("h1",{children:"Your music deserves a quiet space."}),(0,import_jsx_runtime50.jsx)("p",{children:"A complete Liquid Glass player with sign-in, search, playlists, lyrics, comments, favorites, artists, albums, history, and continuous playback."}),(0,import_jsx_runtime50.jsx)("button",{className:"nm-primary-btn",onClick:function(){setPage("search")},children:"Start search"})]}),
     (0,import_jsx_runtime50.jsxs)("div",{className:"nm-discover-grid",children:pls.slice(0,8).map(function(p){return(0,import_jsx_runtime50.jsxs)("div",{className:"nm-playlist-card",onClick:function(){openPlaylist(p.id)},children:[(0,import_jsx_runtime50.jsx)("img",{src:p.coverImgUrl||""}),(0,import_jsx_runtime50.jsx)("div",{className:"nm-card-title",children:p.name}),(0,import_jsx_runtime50.jsx)("div",{className:"nm-card-sub",children:(p.trackCount||0)+"  songs"})]},p.id);})})
   ]});
+  // List page: optional detail header, search category tabs, and result rows.
   else content=(0,import_jsx_runtime50.jsxs)("div",{className:"nm-list-page",children:[
     detail&&(page==="playlist"||page==="artist"||page==="album")&&(0,import_jsx_runtime50.jsxs)("div",{className:"nm-detail-head",children:[(0,import_jsx_runtime50.jsx)("img",{src:detail.coverImgUrl||detail.picUrl||(detail.artist&&detail.artist.picUrl)||""}),(0,import_jsx_runtime50.jsxs)("div",{children:[(0,import_jsx_runtime50.jsx)("div",{className:"nm-eyebrow",children:page.toUpperCase()}),(0,import_jsx_runtime50.jsx)("h1",{children:detail.name||"Untitled"}),(0,import_jsx_runtime50.jsx)("p",{children:detail.description||(detail.artist&&detail.artist.name)||""}),(0,import_jsx_runtime50.jsx)("button",{className:"nm-primary-btn small",onClick:function(){playAt(rows,0)},children:"Play all"})]})]}),
     page==="search"&&(0,import_jsx_runtime50.jsx)("div",{className:"nm-search-tabs",children:[["song","Songs"],["artist","Artist"],["album","Album"],["playlist","Playlist"]].map(function(x){return(0,import_jsx_runtime50.jsx)("button",{className:"nm-tab"+(searchType===x[0]?" active":""),onClick:function(){search(x[0])},children:x[1]},x[0]);})}),
     rowView()
   ]});
 
+  // Derive the human-readable page title shown in the top bar.
   var title=page==="discover"?"Discover":page==="search"?"Search":page==="song"?"Song Details":page==="playlist"?"Playlist":page==="artist"?"Artist":page==="album"?"Album":page==="history"?"History":"Liked Music";
+  // Root music layout: sidebar, main content, persistent player, and sign-in modal.
   return(0,import_jsx_runtime50.jsxs)("div",{className:"nm-app",children:[
     (0,import_jsx_runtime50.jsxs)("aside",{className:"nm-sidebar",children:[
       (0,import_jsx_runtime50.jsxs)("div",{className:"nm-brand",onClick:function(){setPage("discover")},children:[(0,import_jsx_runtime50.jsxs)("div",{children:[(0,import_jsx_runtime50.jsx)("b",{children:"MUSIC PLAYER"}),(0,import_jsx_runtime50.jsx)("span",{children:""})]})]}),
@@ -381,6 +432,7 @@ var SIMBRIDGE_URL = "http://localhost:8380";
 // PDF and image viewer component backed by SimBridge.
 // PDF and image viewer component backed by SimBridge.
 var PDFViewer = function PDFViewer() {
+    // Available PDF and image filenames from SimBridge.
     var _useState = (0, externalReact.useState)([]),
         _useState2 = _slicedToArray(_useState, 2),
         pdfs = _useState2[0],
@@ -431,10 +483,12 @@ var PDFViewer = function PDFViewer() {
         zoom = _useStateZoom2[0],
         setZoom = _useStateZoom2[1];
     
+    // DOM refs hold the scrollable image viewport and overlay navigation canvas.
     var imgContainerRef = (0, externalReact.useRef)(null);
     var canvasRef = (0, externalReact.useRef)(null);
     
     
+    // Downloads one rendered PDF page as a browser blob and replaces the old object URL.
     var loadPdfPage = function(filename, pageNum) {
         if (!filename) return;
         setLoading(true);
@@ -461,6 +515,7 @@ var PDFViewer = function PDFViewer() {
             });
     };
     
+    // Downloads a standalone image through the SimBridge image endpoint.
     var loadImageFile = function(filename) {
         setLoading(true);
         var url = SIMBRIDGE_URL + "/api/v1/utility/image?filename=" 
@@ -485,6 +540,7 @@ var PDFViewer = function PDFViewer() {
             });
     };
     
+    // Selecting a PDF resets its page state, reads the page count, then loads page one.
     var selectPdf = function(filename) {
         console.log("[PDF] Selected PDF:", filename);
         setSelectedPdf(filename);
@@ -508,6 +564,7 @@ var PDFViewer = function PDFViewer() {
             });
     };
     
+    // Selecting an image clears PDF-specific state and loads the image directly.
     var selectImageFile = function(filename) {
         console.log("[PDF] Selected image:", filename);
         setSelectedImage(filename);
@@ -517,6 +574,7 @@ var PDFViewer = function PDFViewer() {
         loadImageFile(filename);
     };
     
+    // Navigates to the previous PDF page only when a previous page exists.
     var goToPrevPage = function() {
         if (currentPage > 1 && selectedPdf) {
             var newPage = currentPage - 1;
@@ -525,6 +583,7 @@ var PDFViewer = function PDFViewer() {
         }
     };
     
+    // Navigates to the next PDF page only when a next page exists.
     var goToNextPage = function() {
         if (currentPage < totalPages && selectedPdf) {
             var newPage = currentPage + 1;
@@ -533,6 +592,7 @@ var PDFViewer = function PDFViewer() {
         }
     };
     
+    // Zoom controls keep the scale between 50% and 300%.
     var zoomIn = function() {
         setZoom(Math.min(zoom + 0.25, 3.0));
     };
@@ -548,6 +608,7 @@ var PDFViewer = function PDFViewer() {
         }
     };
     
+    // Panning methods scroll the image viewport in small, smooth increments.
     var panUp = function() {
         if (imgContainerRef.current) {
             imgContainerRef.current.scrollBy({ top: -80, behavior: 'smooth' });
@@ -572,6 +633,7 @@ var PDFViewer = function PDFViewer() {
         }
     };
     
+    // Checks SimBridge health, then loads both PDF and image file inventories.
     var checkConnection = function() {
         console.log("[PDF] Check SimBridge Connection...");
         fetch(SIMBRIDGE_URL + "/health")
@@ -599,14 +661,17 @@ var PDFViewer = function PDFViewer() {
             });
     };
     
+    // Manual refresh uses the same health-and-list workflow as initial mount.
     var refresh = function() {
         checkConnection();
     };
     
+    // Run the health check once when the PDF viewer mounts.
     (0, externalReact.useEffect)(function() {
         checkConnection();
     }, []);
     
+    // Redraw the 48px navigation canvas whenever page or document state changes.
     (0, externalReact.useEffect)(function() {
         var canvas = canvasRef.current;
         if (!canvas || !selectedPdf || totalPages === 0) return;
@@ -653,6 +718,7 @@ var PDFViewer = function PDFViewer() {
         
     }, [currentPage, totalPages, selectedPdf]);
     
+    // Converts pointer coordinates to canvas pixels and handles previous/next hit areas.
     var handleCanvasClick = function(e) {
         var canvas = canvasRef.current;
         if (!canvas || !selectedPdf) return;
@@ -678,6 +744,7 @@ var PDFViewer = function PDFViewer() {
     };
     
     
+    // Before connection and file discovery complete, show a focused connection screen.
     if (!simConnected && !pdfs.length && !images.length) {
         return /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "pdf-container", style: { alignItems: "center", justifyContent: "center", flexDirection: "column" }, children: [
             /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("div", { className: "pdf-loading", children: "Connecting to SimBridge..." }),
@@ -685,12 +752,15 @@ var PDFViewer = function PDFViewer() {
         ] });
     }
     
+    // Merge PDF and image lists into one active document sidebar collection.
     var allFiles = [
         ...pdfs.map(function(f) { return { name: f, type: "pdf", icon: "PDF" }; }),
         ...images.map(function(f) { return { name: f, type: "image", icon: "IMAGE" }; })
     ];
     
+    // Main PDF layout contains the file sidebar and document viewing area.
     return /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "pdf-container", children: [
+        // Sidebar: document inventory, refresh action, zoom, and pan controls.
         /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("div", { className: "pdf-sidebar", children: /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "pdf-sidebar-inner", children: [
             /* File list */
             /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "pdf-file-section", children: [
@@ -742,6 +812,7 @@ var PDFViewer = function PDFViewer() {
             ] })
         ] }) }),
         
+        // Viewer: page navigation overlay, loading state, and selected document image.
         /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "pdf-viewer-area", children: [
             selectedPdf && totalPages > 0 && /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("canvas", {
                 ref: canvasRef,
@@ -770,12 +841,13 @@ var PDFViewer = function PDFViewer() {
 // ========== CEF Browser component ==========
 
 // CEF browser component using a WebSocket frame stream.
-// CEF browser component using a WebSocket frame stream.
 var CEFBrowser = function CEFBrowser() {
+    // URL bar text is separate from the last known browser URL.
     var _useState = (0, externalReact.useState)("https://www.bing.com"),
         _useState2 = _slicedToArray(_useState, 2),
         urlInput = _useState2[0],
         setUrlInput = _useState2[1];
+    // Connection status text and loading indicators drive the toolbar and overlay.
     var _useState3 = (0, externalReact.useState)("Disconnected"),
         _useState4 = _slicedToArray(_useState3, 2),
         status = _useState4[0],
@@ -789,6 +861,7 @@ var CEFBrowser = function CEFBrowser() {
         loading = _useState8[0],
         setLoading = _useState8[1];
 
+    // Refs retain WebSocket/timer/resources and avoid state-only DOM timing races.
     var wsRef = (0, externalReact.useRef)(null);
     var canvasRef = (0, externalReact.useRef)(null);
     var contentRef = (0, externalReact.useRef)(null);
@@ -800,12 +873,14 @@ var CEFBrowser = function CEFBrowser() {
     var frameRequestRef = (0, externalReact.useRef)(null);
     var heartbeatIntervalRef = (0, externalReact.useRef)(null);
 
+    // Sends a JSON command only if the stream socket is currently open.
     var send = function(payload) {
         if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
             wsRef.current.send(JSON.stringify(payload));
         }
     };
 
+    // Clears the stream canvas and fills it with the dark empty background.
     var clearCanvas = function() {
         var canvas = canvasRef.current;
         if (!canvas) return;
@@ -815,6 +890,7 @@ var CEFBrowser = function CEFBrowser() {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
     };
 
+    // Coalesces incoming frames with animation frames, then redraws the latest image.
     var drawFrame = function(src, width, height) {
         var canvas = canvasRef.current;
         if (!canvas) return;
@@ -841,6 +917,7 @@ var CEFBrowser = function CEFBrowser() {
         });
     };
 
+    // Opens and owns the WebSocket stream, including reconnect and heartbeat behavior.
     var connectStream = function() {
         if (reconnectRef.current) clearTimeout(reconnectRef.current);
         setStatus("Connecting to EFB stream...");
@@ -849,6 +926,7 @@ var CEFBrowser = function CEFBrowser() {
         wsRef.current = ws;
 
         ws.onopen = function() {
+            // On connection, report status and immediately send the current canvas size.
             setConnected(true);
             setStatus("Connected");
             setLoading(false);
@@ -865,6 +943,7 @@ var CEFBrowser = function CEFBrowser() {
             
             if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
             heartbeatIntervalRef.current = setInterval(function() {
+                // The ping keeps the local stream alive and detects stale connections.
                 if (ws.readyState === WebSocket.OPEN) {
                     ws.send(JSON.stringify({ kind: "ping" }));
                 }
@@ -872,14 +951,17 @@ var CEFBrowser = function CEFBrowser() {
         };
 
         ws.onmessage = function(event) {
+            // Parse every server message defensively because frame payloads are external data.
             try {
                 var message = JSON.parse(event.data);
                 
+                // Frame: redraw the CEF screenshot at the supplied dimensions.
                 if (message.type === 'frame') {
                     drawFrame(message.image, message.width, message.height);
                     return;
                 }
                 
+                // URL: synchronize the address bar unless the user is currently editing it.
                 if (message.type === 'url') {
                     console.log('[EFB] URL changed to:', message.url);
                     currentUrlRef.current = message.url;
@@ -891,6 +973,7 @@ var CEFBrowser = function CEFBrowser() {
                     return;
                 }
                 
+                // Loading: show/clear the loading overlay and remove stale frame pixels.
                 if (message.type === 'loading') {
                     setLoading(message.loading);
                     if (message.loading) {
@@ -899,6 +982,7 @@ var CEFBrowser = function CEFBrowser() {
                     return;
                 }
                 
+                // Status: update connection state and synchronize server-known URL state.
                 if (message.type === 'status') {
                     setConnected(Boolean(message.connected));
                     setStatus(message.message || (message.connected ? "Connected" : "Disconnected"));
@@ -915,6 +999,7 @@ var CEFBrowser = function CEFBrowser() {
             }
         };
 
+        // Network/socket errors only change status; close handling schedules reconnect.
         ws.onerror = function() {
             setConnected(false);
             setStatus("Connection error");
@@ -922,6 +1007,7 @@ var CEFBrowser = function CEFBrowser() {
         };
 
         ws.onclose = function() {
+            // Close the UI stream, clear drawing, stop heartbeat, and retry after 3 seconds.
             setConnected(false);
             setStatus("Disconnected");
             setLoading(false);
@@ -931,6 +1017,7 @@ var CEFBrowser = function CEFBrowser() {
         };
     };
 
+    // Normalizes the address, updates local state, and sends one navigate command.
     var navigateTo = function(targetUrl) {
         var url = targetUrl || urlInput;
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
@@ -944,6 +1031,7 @@ var CEFBrowser = function CEFBrowser() {
         send({ kind: "command", command: "navigate", url: url });
     };
 
+    // Sends navigation/history commands and gives reload a short loading period.
     var sendCommand = function(command) {
         if (command === "reload") setLoading(true);
         send({ kind: "command", command: command });
@@ -952,6 +1040,7 @@ var CEFBrowser = function CEFBrowser() {
         }
     };
 
+    // Moves keyboard focus to the hidden text trap or directly to the stream canvas.
     var focusBrowserInput = function() {
         if (keyTrapRef.current) {
             keyTrapRef.current.focus();
@@ -961,6 +1050,7 @@ var CEFBrowser = function CEFBrowser() {
         if (canvasRef.current) canvasRef.current.focus();
     };
 
+        // Maps browser-client coordinates into CEF/canvas pixel coordinates and clamps edges.
     var eventPoint = function(e) {
         var canvas = canvasRef.current;
         if (!canvas) return { x: 0, y: 0 };
@@ -973,12 +1063,14 @@ var CEFBrowser = function CEFBrowser() {
         };
     };
 
+    // Normalizes DOM mouse button numbers to CEF mouse button names.
     var mouseButton = function(button) {
         if (button === 1) return "middle";
         if (button === 2) return "right";
         return "left";
     };
 
+    // Converts mouse press, release, and movement events to stream commands.
     var sendMouse = function(e, type) {
         e.preventDefault();
         var point = eventPoint(e);
@@ -995,6 +1087,7 @@ var CEFBrowser = function CEFBrowser() {
         focusBrowserInput();
     };
 
+    // Prevents page scrolling and forwards wheel deltas to CEF.
     var sendWheel = function(e) {
         e.preventDefault();
         var point = eventPoint(e);
@@ -1010,10 +1103,12 @@ var CEFBrowser = function CEFBrowser() {
         });
     };
 
+    // Packs modifier keys into CEF's bitmask representation.
     var modifiers = function(e) {
         return (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
     };
 
+    // Forwards key down/up events while preventing browser-reserved navigation keys.
     var sendKey = function(e, type) {
         var textTrapActive = keyTrapRef.current && document.activeElement === keyTrapRef.current;
         var printable = e.key && e.key.length === 1 && type === "keyDown" && !textTrapActive;
@@ -1033,6 +1128,7 @@ var CEFBrowser = function CEFBrowser() {
         }
     };
 
+    // Sends composition/text-entered value through a hidden input trap, then clears it.
     var sendTextInput = function(e) {
         var text = e.currentTarget.value;
         if (text) {
@@ -1042,6 +1138,7 @@ var CEFBrowser = function CEFBrowser() {
         }
     };
 
+    // Establish the stream on mount and release every socket/timer/frame resource on unmount.
     (0, externalReact.useEffect)(function() {
         connectStream();
         return function() {
@@ -1052,6 +1149,7 @@ var CEFBrowser = function CEFBrowser() {
         };
     }, []);
 
+    // Resend canvas dimensions after connection or on browser window resize.
     (0, externalReact.useEffect)(function() {
         var onResize = function() {
             var canvas = canvasRef.current;
@@ -1066,7 +1164,9 @@ var CEFBrowser = function CEFBrowser() {
         return function() { window.removeEventListener("resize", onResize); };
     }, [connected]);
 
+    // Main browser layout: toolbar, quick links, stream canvas, text trap, and overlays.
     return /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "browser-container", children: [
+        // Toolbar contains navigation, address entry, and connection status.
         /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "browser-toolbar", children: [
             /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "browser-nav-buttons", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("button", { className: "browser-nav-btn", onClick: function() { return sendCommand("back"); }, disabled: !connected, children: "◀" }),
@@ -1098,12 +1198,14 @@ var CEFBrowser = function CEFBrowser() {
                 /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("span", { className: "browser-cef-status-text", children: status })
             ] })
         ] }),
+        // Quick links are preset navigation targets exposed as compact buttons.
         /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "browser-quick-links", children: [
             /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("button", { className: "browser-quick-btn", onClick: function() { return navigateTo("https://www.bilibili.com"); }, disabled: !connected, children: "Bilibili" }),
             /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("button", { className: "browser-quick-btn", onClick: function() { return navigateTo("https://www.bing.com"); }, disabled: !connected, children: "Bing" }),
             /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("button", { className: "browser-quick-btn", onClick: function() { return navigateTo("https://charts.navigraph.com"); }, disabled: !connected, children: "Navigraph" }),
             /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("button", { className: "browser-quick-btn", onClick: function() { return navigateTo("https://www.simbrief.com"); }, disabled: !connected, children: "SimBrief" })
         ] }),
+        // Stream area contains the CEF canvas and hidden keyboard text trap.
         /* @__PURE__ */ (0, import_jsx_runtime50.jsxs)("div", { className: "browser-content", ref: contentRef, children: [
             /* @__PURE__ */ (0, import_jsx_runtime50.jsx)("canvas", {
                 ref: canvasRef,
